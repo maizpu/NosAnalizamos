@@ -1,0 +1,93 @@
+---
+title: "NosAnalizamos"
+author: "Mario Izquierdo Puchades"
+date: "2026-05-04"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+##Importacion de librerias
+```{r}
+library(pacman)
+p_load(tidyverse,mice,knitr,validate,ggplot2,deducorrect,VIM,GGally,readr)
+```
+
+
+##Importacion de los datos
+```{r}
+datos <- read_tsv("data/NosAutoanalizamos2026 - NosAutoanalizamos (1).tsv",skip = 28) %>% 
+  drop_na(Id) %>%
+  filter(Id != "martsobm") %>%
+  select(-c(22,23))
+```
+
+
+##Transformacion de los datos
+```{r}
+
+datos <- datos %>% mutate(across(13:18, ~ifelse(. == "NC",3,gsub(",",".",.)))) %>% mutate(across(13:18,~as.numeric(.)))
+```
+
+##Tabla de estadisticos
+```{r}
+funciones <- list(
+  "valor mínimo" = function(x) min(x, na.rm = TRUE),
+  "percentil25" = function(x) quantile(x, 0.25, na.rm = TRUE),
+  "mediana" = function(x) median(x, na.rm = TRUE),
+  "valor medio" = function(x) mean(x, na.rm = TRUE),
+  "desviación típica" = function(x) sd(x, na.rm = TRUE),
+  "percentil75" = function(x) quantile(x, 0.75, na.rm = TRUE),
+  "valor máximo" = function(x) max(x, na.rm = TRUE)
+)
+
+tabla_es <- datos %>%
+  summarise(across(13:17, funciones)) %>%
+  pivot_longer(cols = everything(),names_to = "variable_funcion",values_to = "Valor") %>%
+  tidyr::separate(variable_funcion,into = c("Asignatura", "Funcion"),sep = "_") %>%
+  pivot_wider(names_from = Funcion,values_from = Valor) %>%
+  mutate(across(-Asignatura,round,2))
+```
+
+##Relacion entre variables
+```{r}
+ggpairs(select(datos, where(is.numeric)))
+```
+
+##Matrices de correlacion y covarianza
+```{r}
+cor(select(datos, where(is.numeric)), method = "spearman",
+    use = "pairwise.complete.obs")
+cor(select(datos, where(is.numeric)), method = "pearson",
+    use = "pairwise.complete.obs")
+cov(select(datos, where(is.numeric)),
+    use = "pairwise.complete.obs")
+cov(select(datos, where(is.numeric)),
+    use = "pairwise.complete.obs")
+
+#Segun la matriz, la correlacion mas alta la tienen FP y ALG con un 0.63.
+```
+
+##Boxplot calificaciones
+```{r}
+datos %>% pivot_longer(cols = 13:17,names_to = "Asignatura",values_to = "Nota") %>%
+  ggplot(aes(x = Asignatura, y = Nota,fill = Asignatura)) +geom_boxplot()
+```
+##Boxplot con sexo
+```{r}
+datos %>% pivot_longer(cols = 13:17,names_to = "Asignatura",values_to = "Nota") %>%
+  ggplot(aes(x = Asignatura, y = Nota,fill = Sex)) +geom_boxplot()
+```
+##Alumnos con todas calificaciones
+```{r}
+datos %>% drop_na(13:17) %>%
+  pivot_longer(cols = 13:17,names_to = "Asignatura",values_to = "Nota") %>%
+  ggplot(aes(x = Id, y = Nota, group = Asignatura, color = Asignatura)) +
+  geom_point() +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+```
+
+##
